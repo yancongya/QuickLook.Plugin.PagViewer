@@ -1757,28 +1757,54 @@
             if (!progressMarkers || !pagFile || duration <= 0) return;
             progressMarkers.innerHTML = '';
             var allMarkers = [];
-            function collectMarkers(layer) {
-                if (typeof layer.markers === 'function') {
-                    try {
-                        var ms = layer.markers();
-                        if (ms && ms.length) {
-                            for (var i = 0; i < ms.length; i++) allMarkers.push(ms[i]);
+            var seenMarkers = {};
+            function addMarkerVector(vec, owner) {
+                if (!vec) return;
+                try {
+                    var count = typeof vec.size === 'function' ? vec.size() : (vec.length || 0);
+                    var fps = (owner && typeof owner.frameRate === 'function') ? owner.frameRate() : (pagMeta && pagMeta.fps);
+                    if (!fps || fps <= 0) fps = 30;
+                    for (var i = 0; i < count; i++) {
+                        var m = typeof vec.get === 'function' ? vec.get(i) : vec[i];
+                        if (!m) continue;
+                        // PAGMarker.startTime is in frames of the owning layer/composition.
+                        var localUs = (m.startTime || 0) / fps * 1000000;
+                        var globalUs = localUs;
+                        if (owner && typeof owner.localTimeToGlobal === 'function') {
+                            try { globalUs = owner.localTimeToGlobal(localUs); } catch (e) {}
                         }
-                    } catch (e) {}
+                        var comment = m.comment || 'Marker';
+                        var dedupeKey = Math.round(globalUs) + '|' + comment;
+                        if (seenMarkers[dedupeKey]) continue;
+                        seenMarkers[dedupeKey] = 1;
+                        allMarkers.push({ startUs: globalUs, comment: comment });
+                    }
+                } catch (e) {}
+            }
+            function collectMarkers(layer) {
+                if (!layer) return;
+                if (typeof layer.markers === 'function') {
+                    try { addMarkerVector(layer.markers(), layer); } catch (e) {}
                 }
                 if (typeof layer.numChildren === 'function') {
-                    var n = layer.numChildren();
-                    for (var j = 0; j < n; j++) collectMarkers(layer.getLayerAt(j));
+                    try {
+                        var n = layer.numChildren();
+                        for (var j = 0; j < n; j++) collectMarkers(layer.getLayerAt(j));
+                    } catch (e) {}
                 }
             }
             collectMarkers(pagFile);
+            // AE markers on audio layers are stored on the composition's audioMarkers list.
+            if (typeof pagFile.audioMarkers === 'function') {
+                try { addMarkerVector(pagFile.audioMarkers(), pagFile); } catch (e) {}
+            }
+            allMarkers.sort(function(a, b) { return a.startUs - b.startUs; });
             allMarkers.forEach(function(m) {
-                var st = m.startTime || 0;
-                var p = Math.max(0, Math.min(1, st / duration));
+                var p = Math.max(0, Math.min(1, m.startUs / duration));
                 var el = document.createElement('div');
                 el.className = 'prog-marker';
                 el.style.left = (p * 100).toFixed(2) + '%';
-                el.title = (m.comment || 'Marker') + ' (' + (st / 1000000).toFixed(2) + 's)';
+                el.title = m.comment + ' (' + (m.startUs / 1000000).toFixed(2) + 's)';
                 el.addEventListener('click', function(e) {
                     e.stopPropagation();
                     if (pagView) {
@@ -1789,6 +1815,7 @@
                 });
                 progressMarkers.appendChild(el);
             });
+            if (allMarkers.length) log('Markers: ' + allMarkers.map(function(m) { return m.comment + '@' + (m.startUs / 1000000).toFixed(2) + 's'; }).join(', '));
         }
 
         function setPillGroup(id, val) {

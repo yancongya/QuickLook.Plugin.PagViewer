@@ -85,6 +85,7 @@ https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 - **运行依赖**：内嵌播放器依赖 WebView2 Runtime 与 WebGL；实际渲染性能取决于本机 GPU 和 WebView2 版本
 - **PNG 导出**：当前帧保存在源 PAG 文件旁边，因此该目录需要可写
 - **可编辑图层预览**：结构面板中的文本/图片替换只修改当前预览，用于检查效果，不会写回 PAG 文件
+- **PAG 标记**：PAG 文件图层上携带的标记（如 After Effects 图层标记）会显示为进度条上的黄色小菱形，悬停显示注释和时间，点击可跳转。After Effects 的合成级标记不会被 libpag 导出器写入 PAG 文件，因此无法显示
 - **界面语言**：跟随系统语言自动切换中文/英文
 
 ## 系统要求

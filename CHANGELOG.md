@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- PAG markers never appeared on the progress bar: libpag Web returns `Marker` vectors with `size()` / `get(i)` (not JS `Array.length`) and frame-based `startTime`; markers are now read from layer `markers()` and composition `audioMarkers()` and mapped to the global timeline.
+
 ## [1.3.2] - 2026-11-25
 
 ### Changed

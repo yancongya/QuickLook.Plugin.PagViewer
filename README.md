@@ -85,6 +85,7 @@ https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 - **Runtime dependency**: the embedded player requires the WebView2 Runtime and renders with WebGL; performance depends on the local GPU and WebView2 build
 - **PNG export**: the current frame is saved next to the source PAG file, so that directory must be writable
 - **Editable layer preview**: text/image replacement in the Structure panel changes the live preview for inspection only and is not written back to the PAG file
+- **PAG markers**: marker data carried by layers in the PAG (for example After Effects layer markers) is shown as small yellow diamonds on the progress bar; hover shows the comment and time, click seeks to that point. Composition-level markers in After Effects are not exported into the PAG file by the libpag exporter, so they cannot be displayed
 - **System language**: the interface follows the system language (Chinese/English)
 
 ## Requirements
