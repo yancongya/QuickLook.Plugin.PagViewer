@@ -2,12 +2,20 @@
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-17
+
 ### Added
 - Markers are shown as an independent, collapsible `Markers` category at the top of the File Structure panel, with comment/time rows, click-to-seek, search filtering, and selected-marker footer details
 - PAG marker support is also shown on the progress bar with hover tooltips and click-to-seek
+- Official `Samples/AudioMarker.pag` sample for manual marker verification
+- Editorial release notes and CI coverage gate for tag releases
 
 ### Fixed
 - PAG markers never appeared on the progress bar: libpag Web returns `Marker` vectors with `size()` / `get(i)` (not JS `Array.length`) and frame-based `startTime`; markers are now read from layer `markers()` and composition `audioMarkers()` and mapped to the global timeline.
+
+### Changed
+- README split into bilingual `README.md` / `README.zh-CN.md` with updated showcase video and marker documentation
+- Synced `quicklook-plugin-ship` skill to v2.4.2
 
 ## [1.3.2] - 2026-11-25
 
