@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+- Markers are shown as an independent, collapsible `Markers` category at the top of the File Structure panel, with comment/time rows, click-to-seek, search filtering, and selected-marker footer details
+- PAG marker support is also shown on the progress bar with hover tooltips and click-to-seek
+
 ### Fixed
 - PAG markers never appeared on the progress bar: libpag Web returns `Marker` vectors with `size()` / `get(i)` (not JS `Array.length`) and frame-based `startTime`; markers are now read from layer `markers()` and composition `audioMarkers()` and mapped to the global timeline.
 

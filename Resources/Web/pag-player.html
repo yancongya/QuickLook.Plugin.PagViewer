@@ -356,6 +356,44 @@
             flex-shrink: 0;
         }
         #btnStructClose:hover { background: rgba(255,255,255,0.1); color: var(--fg); }
+        /* Markers category inside File Structure panel */
+        #structMarkers {
+            flex-shrink: 0; max-height: 150px; overflow-y: auto;
+            padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+        #structMarkers::-webkit-scrollbar { width: 4px; }
+        #structMarkers::-webkit-scrollbar-track { background: transparent; }
+        #structMarkers::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+        .struct-cat {
+            display: flex; align-items: center; gap: 5px;
+            padding: 3px 6px; margin-bottom: 2px;
+            color: var(--fg-alt); font-size: 10px; font-weight: 600;
+            cursor: pointer; user-select: none; border-radius: 4px;
+        }
+        .struct-cat:hover { color: var(--fg); background: rgba(255,255,255,0.05); }
+        .struct-cat-arrow { width: 10px; font-size: 9px; flex-shrink: 0; text-align: center; }
+        .struct-cat-title { flex: 1; letter-spacing: 0.02em; }
+        .struct-cat-count {
+            padding: 0 5px; border-radius: 8px; background: rgba(255,255,255,0.08);
+            color: var(--fg-alt); font-family: 'Consolas', monospace; font-weight: 500;
+        }
+        .struct-cat.has-markers { color: var(--fg); }
+        .m-row {
+            display: grid; grid-template-columns: 10px 1fr auto; gap: 6px;
+            align-items: center; min-height: 24px; padding: 3px 6px;
+            border-radius: 5px; cursor: pointer; margin-bottom: 1px;
+            transition: background 0.12s;
+        }
+        .m-row:hover { background: rgba(255,255,255,0.07); }
+        .m-row.selected { background: rgba(255,255,255,0.16); color: #fff; }
+        .m-diamond {
+            width: 5px; height: 5px; background: #ffca28;
+            transform: rotate(45deg); justify-self: center; flex-shrink: 0;
+        }
+        .m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 11px; }
+        .m-time { font-family: 'Consolas', monospace; font-size: 10px; color: var(--fg-alt); white-space: nowrap; }
+        .m-row.selected .m-time { color: var(--fg); }
+        .m-empty { padding: 3px 6px 4px 21px; font-size: 10px; color: var(--fg-alt); }
         .struct-header {
             display: grid; grid-template-columns: 1fr 58px 54px 68px;
             gap: 6px; padding: 6px 12px;
@@ -484,6 +522,7 @@
                 <input type="text" id="structSearch" placeholder="搜索图层...">
                 <button id="btnStructClose" title="关闭">&#x2715;</button>
             </div>
+            <div id="structMarkers"></div>
             <div class="struct-header" id="structHeader">
                 <div class="struct-col" data-sort="name" id="colName">名称</div>
                 <div class="struct-col" data-sort="type" id="colType">类型</div>
@@ -636,7 +675,10 @@
             'COL_Duration': {zh:'时长',en:'Duration'},
             'COL_SizeOrIdx': {zh:'尺寸 / 索引',en:'Size / Idx'},
             'STRUCT_Hint': {zh:'提示：点击表头可排序，双击可编辑图层可修改',en:'Tip: Click headers to sort, double-click editable layer'},
-            'STRUCT_Search': {zh:'搜索图层...',en:'Filter layers...'},
+            'STRUCT_Search': {zh:'搜索图层 / 标记...',en:'Filter layers / markers...'},
+            'TREE_Markers': {zh:'标记',en:'Markers'},
+            'STRUCT_NoMarkers': {zh:'无标记',en:'No markers'},
+            'STRUCT_NoMarkerMatch': {zh:'无匹配标记',en:'No matching markers'},
             'BTN_CopyMeta': {zh:'复制摘要',en:'Copy summary'},
             'BTN_Opts': {zh:'渲染与调试选项',en:'Render & Debug Options'},
             'OPT_Cache': {zh:'位图缓存',en:'Bitmap Cache'},
@@ -684,6 +726,7 @@
         var pFpsLabel = document.getElementById('pFpsLabel');
         var pFlushLabel = document.getElementById('pFlushLabel');
         var structBody = document.getElementById('structBody');
+        var structMarkers = document.getElementById('structMarkers');
         var structTitle = document.getElementById('structTitle');
         var structSearch = document.getElementById('structSearch');
         var btnStructClose = document.getElementById('btnStructClose');
@@ -1359,6 +1402,8 @@
                 log('Meta: ' + JSON.stringify(pagMeta));
                 perfHistory = [];
                 selectedLayer = null;
+                selectedMarker = null;
+                renderPagMarkers();
                 refreshStructureTree();
 
                 // Force preserveDrawingBuffer and alpha for frame capture
@@ -1378,7 +1423,6 @@
                 if (!pagView) { statusEl.textContent=T('STATUS_CreateView'); return; }
                 pagView.setRepeatCount(0);
                 applyVolume();
-                renderPagMarkers();
                 syncPagOptsUI();
 
                 pagView.addListener('onAnimationUpdate', function() {
@@ -1481,6 +1525,9 @@
         var structSort = { key: null, dir: 0 };
         var structFilter = '';
         var expandedEditId = null;
+        var pagMarkers = [];
+        var selectedMarker = null;
+        var markersCollapsed = false;
 
         function toggleStruct(forceOpen) {
             structVisible = typeof forceOpen === 'boolean' ? forceOpen : !structVisible;
@@ -1613,9 +1660,78 @@
             structFooter.innerHTML = tags.join('');
         }
 
+        function showMarkerFooter(item) {
+            if (!structFooter || !item) return;
+            var tags = [];
+            tags.push('<span class="sf-tag">' + escapeHtml(T('TREE_Markers')) + '</span>');
+            tags.push('<span class="sf-tag">' + escapeHtml(item.comment) + '</span>');
+            tags.push('<span class="sf-tag">' + (item.startUs / 1000000).toFixed(2) + 's</span>');
+            structFooter.innerHTML = tags.join('');
+        }
+
+        function seekToMarker(item) {
+            if (!item || !pagView || duration <= 0) return;
+            selectedLayer = null;
+            selectedMarker = item;
+            var p = Math.max(0, Math.min(1, item.startUs / duration));
+            pagView.setProgress(p);
+            if (typeof pagView.flush === 'function') pagView.flush();
+            updateProgress(p);
+            showMarkerFooter(item);
+            if (structVisible) refreshStructureTree();
+        }
+
+        function refreshMarkerCategory() {
+            if (!structMarkers || !pagFile) return;
+            var markers = pagMarkers.slice();
+            if (structFilter) {
+                markers = markers.filter(function(m) {
+                    return m.comment.toLowerCase().indexOf(structFilter) >= 0 ||
+                        T('TREE_Markers').toLowerCase().indexOf(structFilter) >= 0;
+                });
+            }
+            var html = '<div class="struct-cat' + (pagMarkers.length ? ' has-markers' : '') + '" id="structCatMarkers">'
+                + '<span class="struct-cat-arrow">' + (markersCollapsed ? '&#x25B8;' : '&#x25BE;') + '</span>'
+                + '<span class="struct-cat-title">' + escapeHtml(T('TREE_Markers')) + '</span>'
+                + '<span class="struct-cat-count">' + pagMarkers.length + '</span>'
+                + '</div>';
+            if (!markersCollapsed) {
+                if (!markers.length) {
+                    html += '<div class="m-empty">' + escapeHtml(T(pagMarkers.length ? 'STRUCT_NoMarkerMatch' : 'STRUCT_NoMarkers')) + '</div>';
+                } else {
+                    for (var i = 0; i < markers.length; i++) {
+                        var m = markers[i];
+                        var isSel = selectedMarker === m;
+                        html += '<div class="m-row' + (isSel ? ' selected' : '') + '" data-marker-idx="' + pagMarkers.indexOf(m) + '" title="' + escapeHtml(m.comment + ' (' + (m.startUs / 1000000).toFixed(2) + 's)') + '">'
+                            + '<span class="m-diamond"></span>'
+                            + '<span class="m-name">' + escapeHtml(m.comment) + '</span>'
+                            + '<span class="m-time">' + (m.startUs / 1000000).toFixed(2) + 's</span>'
+                            + '</div>';
+                    }
+                }
+            }
+            structMarkers.innerHTML = html;
+            var cat = document.getElementById('structCatMarkers');
+            if (cat) {
+                cat.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    markersCollapsed = !markersCollapsed;
+                    refreshMarkerCategory();
+                });
+            }
+            structMarkers.querySelectorAll('.m-row').forEach(function(el) {
+                el.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var idx = parseInt(el.dataset.markerIdx, 10);
+                    if (idx >= 0 && pagMarkers[idx]) seekToMarker(pagMarkers[idx]);
+                });
+            });
+        }
+
         function refreshStructureTree() {
             updateHeaderSortUI();
             if (!structBody || !pagFile) return;
+            refreshMarkerCategory();
             layerNodeMap = [];
             collectLayers(pagFile, 0, layerNodeMap);
 
@@ -1673,6 +1789,7 @@
                 el.addEventListener('click', function(e) {
                     e.stopPropagation();
                     selectedLayer = item ? item.layer : null;
+                    selectedMarker = null;
                     showLayerFooter(item);
                     refreshStructureTree();
                 });
@@ -1734,6 +1851,7 @@
                 if (layers && layers.length > 0) {
                     var topLayer = layers[0];
                     selectedLayer = topLayer;
+                    selectedMarker = null;
                     var matched = layerNodeMap.find(function(x) { return x.layer === topLayer; });
                     if (matched) showLayerFooter(matched);
                     if (structVisible) refreshStructureTree();
@@ -1754,8 +1872,9 @@
 
         // --- Render & Debug Options + Markers ---
         function renderPagMarkers() {
-            if (!progressMarkers || !pagFile || duration <= 0) return;
-            progressMarkers.innerHTML = '';
+            pagMarkers = [];
+            if (progressMarkers) progressMarkers.innerHTML = '';
+            if (!pagFile || duration <= 0) return;
             var allMarkers = [];
             var seenMarkers = {};
             function addMarkerVector(vec, owner) {
@@ -1799,7 +1918,9 @@
                 try { addMarkerVector(pagFile.audioMarkers(), pagFile); } catch (e) {}
             }
             allMarkers.sort(function(a, b) { return a.startUs - b.startUs; });
+            pagMarkers = allMarkers;
             allMarkers.forEach(function(m) {
+                if (!progressMarkers) return;
                 var p = Math.max(0, Math.min(1, m.startUs / duration));
                 var el = document.createElement('div');
                 el.className = 'prog-marker';
@@ -1807,11 +1928,7 @@
                 el.title = m.comment + ' (' + (m.startUs / 1000000).toFixed(2) + 's)';
                 el.addEventListener('click', function(e) {
                     e.stopPropagation();
-                    if (pagView) {
-                        pagView.setProgress(p);
-                        if (typeof pagView.flush === 'function') pagView.flush();
-                        updateProgress(p);
-                    }
+                    seekToMarker(m);
                 });
                 progressMarkers.appendChild(el);
             });

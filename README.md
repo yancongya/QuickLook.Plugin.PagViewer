@@ -33,7 +33,7 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin for previewing **PAG (
 - **PAG playback**: real-time libpag WebAssembly rendering with auto-loop, play/pause, frame stepping, timeline seek, volume/mute, loop toggle, and auto-hiding controls
 - **File Structure & Layer Inspector** (`F`): sortable table with live filter, semantic type badges, canvas click layer picking, and live text/image replacement preview for editable layers
 - **Info & Performance panel** (`L`): dimensions, duration, FPS, layer counts, render-pressure feedback, and a frame-time waveform in a draggable, resizable overlay
-- **Render & Debug options**: cache/video toggles, cache scale, max frame rate, playback speed, scale mode, time-stretch mode, cache freeing, plus AE timeline markers rendered on the progress bar
+- **Render & Debug options**: cache/video toggles, cache scale, max frame rate, playback speed, scale mode, time-stretch mode, cache freeing, plus AE timeline markers on the progress bar and in the File Structure panel
 - **Canvas & backgrounds**: Ctrl+wheel zoom (0.1x–5x), drag to pan, double-click to reset, checkerboard/white/black/custom background, and window drag
 - **Export & clipboard**: save the current frame as PNG beside the PAG file; copy the original PAG file to the clipboard with `Ctrl+C`
 - **Native WPF shell**: monochrome loading indicator, QuickLook dark/light theme support, and Chinese/English UI
@@ -85,7 +85,7 @@ https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 - **Runtime dependency**: the embedded player requires the WebView2 Runtime and renders with WebGL; performance depends on the local GPU and WebView2 build
 - **PNG export**: the current frame is saved next to the source PAG file, so that directory must be writable
 - **Editable layer preview**: text/image replacement in the Structure panel changes the live preview for inspection only and is not written back to the PAG file
-- **PAG markers**: marker data carried by layers in the PAG (for example After Effects layer markers) is shown as small yellow diamonds on the progress bar; hover shows the comment and time, click seeks to that point. Composition-level markers in After Effects are not exported into the PAG file by the libpag exporter, so they cannot be displayed
+- **PAG markers**: marker data carried by layers in the PAG (for example After Effects layer markers) is shown both as small yellow diamonds on the progress bar and as an independent, collapsible **Markers** category at the top of the File Structure panel, with comment and start time per row; hover shows the comment and time, and clicking either the marker row or diamond seeks to that point. The File Structure search box also filters markers. Composition-level markers in After Effects are not exported into the PAG file by the libpag exporter, so they cannot be displayed
 - **System language**: the interface follows the system language (Chinese/English)
 
 ## Requirements
