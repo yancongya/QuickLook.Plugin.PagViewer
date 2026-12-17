@@ -42,7 +42,7 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin for previewing **PAG (
 
 These images come from the landing page `docs/assets/` set. The demo video is a real screen recording; the illustrations below are **functional diagrams, not Windows screenshots**.
 
-https://github.com/user-attachments/assets/96d87df2-cc9f-4474-92d6-92c9358e1308
+https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 
 | Press Space to preview | Playback & timeline |
 | --- | --- |

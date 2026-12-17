@@ -42,7 +42,7 @@
 
 以下画面来自落地页 `docs/assets/` 资源。演示视频为实机录制；下方插图为**功能示意，并非 Windows 实拍截图**。
 
-https://github.com/user-attachments/assets/96d87df2-cc9f-4474-92d6-92c9358e1308
+https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 
 | 按空格预览 | 播放与时间轴 |
 | --- | --- |
