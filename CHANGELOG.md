@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.3.5] - 2026-12-23
+
+### Changed
+- Top-bar panels and popups are now mutually exclusive: pinning File Info & Performance automatically closes File Structure (and vice versa), and opening Render & Debug options or the background color picker closes any pinned panel
+- Hover preview for File Info & Performance is suppressed while File Structure is open, so the two overlays no longer stack on top of each other
+
 ## [1.3.4] - 2026-12-23
 
 ### Added
