@@ -2,12 +2,6 @@
 
 ## [Unreleased]
 
-## [1.3.5] - 2026-12-23
-
-### Changed
-- Top-bar panels and popups are now mutually exclusive: pinning File Info & Performance automatically closes File Structure (and vice versa), and opening Render & Debug options or the background color picker closes any pinned panel
-- Hover preview for File Info & Performance is suppressed while File Structure is open, so the two overlays no longer stack on top of each other
-
 ## [1.3.4] - 2026-12-23
 
 ### Added
@@ -20,6 +14,8 @@
 - Progress bar and status dot color now follow the frame-budget rule instead of fixed 10/20 ms flush thresholds
 - Frame counter in the panel header uses 0-based frame index clamped to `totalFrames - 1` (e.g. `143 / 144`), matching official PAGViewer
 - Removed the fixed 16.7 ms reference line and the rolling sample buffer; `flushTime` remains only as a fallback when the Web player exposes no stage getters
+- Top-bar panels and popups are now mutually exclusive: pinning File Info & Performance automatically closes File Structure (and vice versa), and opening Render & Debug options or the background color picker closes any pinned panel
+- Hover preview for File Info & Performance is suppressed while File Structure is open, so the two overlays no longer stack on top of each other
 
 ## [1.3.3] - 2026-12-17
 
