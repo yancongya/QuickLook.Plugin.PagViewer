@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.3.4] - 2026-12-23
+
+### Added
+- Performance panel now reads per-stage timings from the libpag Web player (`renderingTime` / `imageDecodingTime` / `presentingTime`, microseconds) and shows **Render / Image / Present** rows with current, AVG and MAX values, matching official PAGViewer's `PAGPlayer` metrics
+- Per-frame profiler timeline aligned with official PAGViewer: bars are recorded by animation frame across the whole clip (not a 64-sample rolling window), stacked as Present (bottom, `#DDB259`) / Image (`#74AD59`) / Render (`#0096D8`), with columns aggregated to `max(60, (width+1)/4)` and AVG/MAX computed over recorded frames
+- Frame over budget turns the whole bar red (`#E00F42`): total of the three stages above 30 ms (first frame 60 ms), mirroring `Profiler.qml`; hovering a bar shows `R / I / P` microseconds and a warning mark
+- File Info grid adds **Graphics** (graphics memory from `PAGPlayer.graphicsMemory()`) and keeps file size in the sub row
+
+### Changed
+- Progress bar and status dot color now follow the frame-budget rule instead of fixed 10/20 ms flush thresholds
+- Frame counter in the panel header uses 0-based frame index clamped to `totalFrames - 1` (e.g. `143 / 144`), matching official PAGViewer
+- Removed the fixed 16.7 ms reference line and the rolling sample buffer; `flushTime` remains only as a fallback when the Web player exposes no stage getters
+
 ## [1.3.3] - 2026-12-17
 
 ### Added
