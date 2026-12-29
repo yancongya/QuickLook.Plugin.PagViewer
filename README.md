@@ -74,7 +74,7 @@ https://github.com/user-attachments/assets/022e882c-8733-42f8-812f-e8d6c5fdd309
 | Pan / reset view | Drag the canvas / double-click the canvas |
 | Save current frame | The Save PNG button (written beside the PAG file) |
 | Copy original file | `Ctrl+C` |
-| Background picker | Right-click the background button |
+| Background picker | Click the background button to cycle (default/checker/white/black); hold for ~450 ms or right-click to open the palette |
 | Volume / mute | Volume slider, mouse wheel, or mute button |
 
 ## Notes and caveats
