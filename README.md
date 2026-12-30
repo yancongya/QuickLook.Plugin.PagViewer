@@ -21,7 +21,6 @@ A [QuickLook](https://github.com/QL-Win/QuickLook) plugin for previewing **PAG (
 
 | Repository | Description |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | Workspace (meta) repository for the QuickLook plugin family: shared scripts and manifest |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | Development and release guidelines (Agent Skill) for the plugin family |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA animation preview plugin |
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha-channel transparent video preview plugin |

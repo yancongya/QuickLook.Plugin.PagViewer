@@ -21,7 +21,6 @@
 
 | 仓库 | 说明 |
 | --- | --- |
-| [quicklook-workspace](https://github.com/yancongya/quicklook-workspace) | 总管仓库：统一管理 QuickLook 插件族的脚本、清单和构建投放 |
 | [quicklook-plugin-ship](https://github.com/yancongya/quicklook-plugin-ship) | 插件族开发与发布规范（Agent Skill）：打包、Release 说明、CI、宿主冒烟测试 |
 | [QuickLook.Plugin.SvgaViewer](https://github.com/yancongya/QuickLook.Plugin.SvgaViewer) | SVGA 动画预览插件 |
 | [QuickLook.Plugin.AlphaVideoViewer](https://github.com/yancongya/QuickLook.Plugin.AlphaVideoViewer) | Alpha 透明视频预览插件 |
