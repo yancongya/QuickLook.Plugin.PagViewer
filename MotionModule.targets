@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Plugin.cs" Link="pagviewer\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)PagViewerPanel.xaml.cs" Link="pagviewer\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)Native\*.cs" Link="pagviewer\Native\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
