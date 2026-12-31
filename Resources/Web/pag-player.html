@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <link rel="stylesheet" href="motion-ui.css">
+    <link rel="stylesheet" href="motion-inspector.css">
 <style>
         :root {
             --bg: #202020;
@@ -243,6 +244,7 @@
     <script src="motion-layout.js" data-features="markers"></script>
     <script src="motion-ui.js"></script>
     <script src="motion-interactions.js"></script>
+    <script src="motion-inspector.js"></script>
 <script>
     (function() {
         // --- i18n: read from C# Translations.config ---
@@ -337,6 +339,27 @@
             'COL_SizeOrIdx': {zh:'尺寸 / 索引',en:'Size / Idx'},
             'STRUCT_Hint': {zh:'提示：点击表头可排序，双击可编辑图层可修改',en:'Tip: Click headers to sort, double-click editable layer'},
             'STRUCT_Search': {zh:'搜索图层 / 标记...',en:'Filter layers / markers...'},
+            'MI_TabLayers': {zh:'图层',en:'Layers'},
+            'MI_TabResources': {zh:'资源',en:'Resources'},
+            'MI_ResourcesEmpty': {zh:'没有可预览的图片资源',en:'No previewable image resources'},
+            'MI_Refs': {zh:'引用图层',en:'Referenced by'},
+            'MI_ActionLocate': {zh:'定位',en:'Locate'},
+            'MI_ActionIsolate': {zh:'独显',en:'Isolate'},
+            'MI_ActionExitIsolate': {zh:'退出独显',en:'Exit isolate'},
+            'MI_ActionHide': {zh:'隐藏',en:'Hide'},
+            'MI_ActionShow': {zh:'显示',en:'Show'},
+            'MI_MultiSelected': {zh:'已选 {n} 层',en:'{n} selected'},
+            'MI_Loading': {zh:'加载预览…',en:'Loading preview…'},
+            'MI_Error': {zh:'无法解码',en:'Undecodable'},
+            'MI_ErrorNote': {zh:'图片资源无法解码',en:'Image resource could not be decoded'},
+            'MI_Missing': {zh:'缺失资源',en:'Missing asset'},
+            'MI_MissingNote': {zh:'文件内未找到对应的图片资源',en:'Image resource was not found in the file'},
+            'MI_CurrentFrameLayer': {zh:'当前帧图层',en:'Current-frame layer'},
+            'MI_CurrentFrameLayerNote': {zh:'仅当前帧单独渲染，并非原始素材',en:'Isolated current frame, not the raw asset'},
+            'MI_Text': {zh:'文本图层',en:'Text layer'},
+            'MI_TextNote': {zh:'文本图层无原始位图；双击可编辑文本',en:'Text layer has no raw bitmap; double-click to edit'},
+            'MI_Shape': {zh:'形状图层',en:'Shape layer'},
+            'MI_ShapeNote': {zh:'无原始位图；支持定位、隐藏与独显',en:'No raw bitmap; locate, hide and isolate available'},
             'TREE_Markers': {zh:'标记',en:'Markers'},
             'STRUCT_NoMarkers': {zh:'无标记',en:'No markers'},
             'STRUCT_NoMarkerMatch': {zh:'无匹配标记',en:'No matching markers'},
@@ -412,6 +435,7 @@
         var isPlaying = false, isLooping = true, isDragging = false;
         var duration = 0, origDuration = 0, pagWidth = 0, pagHeight = 0, totalFrames = 0;
         var fileSize = 0;
+        var inspectorLabels = {};
 
         // Apply i18n to UI elements
         window.applyI18n = function() {
@@ -444,10 +468,10 @@
             if (pRenderLabel) pRenderLabel.textContent = T('PERF_Render');
             if (pImageLabel) pImageLabel.textContent = T('PERF_Image');
             if (pPresentLabel) pPresentLabel.textContent = T('PERF_Present');
+            if (typeof refreshInspectorLabels === 'function') refreshInspectorLabels();
             if (pagMeta) {
                 updateMetaPanel();
                 refreshStructureTree();
-                renderInspector(selectedLayer);
             }
             document.querySelector('.swatch[data-bg="default"]').title = T('BG_Default');
             document.querySelector('.swatch[data-bg="checker"]').title = T('BG_Checker');
@@ -865,7 +889,16 @@
                     pag = await window.libpag.PAGInit({locateFile:function(){return wasmSrc}});
                     log('PAG initialized');
                 }
-                if (pagView) { try{pagView.destroy();}catch(e){} pagView=null; }
+                if (pagView) {
+                    resetPagVisibility(false);
+                    try{pagView.destroy();}catch(e){}
+                    pagView=null;
+                }
+                if (pagInspector) pagInspector.beginFile();
+                if (pagOverlay) pagOverlay.setItem(null);
+                pagLayerBaseline = null;
+                hiddenLayerIds = {};
+                soloLayerId = '';
                 if (pagFile) { try{pagFile.destroy();}catch(e){} pagFile=null; }
 
                 statusEl.textContent = T('STATUS_Decoding');
@@ -1031,12 +1064,113 @@
         var pagMarkers = [];
         var selectedMarker = null;
         var markersCollapsed = false;
+        var pagInspector = null;
+        var pagOverlay = null;
+        var hiddenLayerIds = {};
+        var soloLayerId = '';
+        var pagLayerBaseline = null;
+
+        function pagItemById(id) {
+            var n = parseInt(String(id).replace(/^p_/, ''), 10);
+            return (!isNaN(n) && layerNodeMap[n]) ? layerNodeMap[n] : null;
+        }
+        function refreshInspectorLabels() {
+            inspectorLabels.hint = T('INSP_Empty');
+            inspectorLabels.source = T('MI_CurrentFrameLayer');
+            inspectorLabels.sourceNote = T('MI_CurrentFrameLayerNote');
+            inspectorLabels.missing = T('MI_Missing');
+            inspectorLabels.missingNote = T('MI_MissingNote');
+            inspectorLabels.error = T('MI_Error');
+            inspectorLabels.errorNote = T('MI_ErrorNote');
+            inspectorLabels.loading = T('MI_Loading');
+            inspectorLabels.shape = T('MI_Shape');
+            inspectorLabels.shapeNote = T('MI_ShapeNote');
+            inspectorLabels.text = T('MI_Text');
+            inspectorLabels.textNote = T('MI_TextNote');
+            inspectorLabels.tabLayers = T('MI_TabLayers');
+            inspectorLabels.tabResources = T('MI_TabResources');
+            inspectorLabels.resourcesEmpty = T('MI_ResourcesEmpty');
+            inspectorLabels.refs = T('MI_Refs');
+            inspectorLabels.actionLocate = T('MI_ActionLocate');
+            inspectorLabels.actionIsolate = T('MI_ActionIsolate');
+            inspectorLabels.actionExitIsolate = T('MI_ActionExitIsolate');
+            inspectorLabels.actionHide = T('MI_ActionHide');
+            inspectorLabels.actionShow = T('MI_ActionShow');
+            inspectorLabels.multiSelected = T('MI_MultiSelected');
+            if (pagInspector) pagInspector.setLabels(inspectorLabels);
+        }
+        pagInspector = MotionInspector.create({
+            panel: structPanel,
+            body: structBody,
+            footer: structFooter,
+            labels: inspectorLabels,
+            rowSelector: '.p-row[data-row-id]',
+            nameSelector: '.p-name',
+            nameTextSelector: '.p-name-txt',
+            resolve: resolvePagResource,
+            multiSelect: true,
+            actions: {
+                locate: pagLocateItem,
+                isolate: pagIsolateItem,
+                hide: pagHideItem
+            },
+            getState: pagInspectorState,
+            onSelect: function(item) {
+                selectedLayer = item ? item.layer : null;
+                selectedMarker = null;
+                if (pagOverlay) pagOverlay.setItem(item);
+            },
+            onSelectionChange: function(list, primary) {
+                if (primary) selectedLayer = primary.layer;
+                if (pagOverlay) pagOverlay.setItem(primary);
+            },
+            onEscape: function() {
+                selectedLayer = null;
+                if (pagOverlay) pagOverlay.setItem(null);
+            },
+            onActivate: function(item) {
+                if (!item || item.editableIdx == null || item.editableIdx < 0) return;
+                expandedEditId = expandedEditId === item.id ? null : item.id;
+                refreshStructureTree();
+            }
+        });
+        pagOverlay = MotionInspector.createOverlay({
+            getBounds: function(item) { return pagLayerBounds(item); }
+        });
+        window.__pagInspector = pagInspector;
+        window.__pagOverlay = pagOverlay;
+        window.__pagDebug = function() {
+            var sample = layerNodeMap[0] || null;
+            var lb = sample ? safeVal(sample.layer, 'getBounds') : null;
+            var m = sample ? safeVal(sample.layer, 'getTotalMatrix') : null;
+            var layer = sample ? sample.layer : null;
+            return {
+                layers: layerNodeMap.length,
+                boundsType: Object.prototype.toString.call(lb),
+                bounds: lb,
+                matrix: m,
+                matrixType: Object.prototype.toString.call(m),
+                matrixProto: m ? Object.getOwnPropertyNames(Object.getPrototypeOf(m)) : [],
+                matrixKeys: m ? Object.keys(m) : [],
+                hasSetVisible: !!(layer && typeof layer.setVisible === 'function'),
+                hasVisible: !!(layer && typeof layer.visible === 'function'),
+                hasSetAlpha: !!(layer && typeof layer.setAlpha === 'function'),
+                hasGetLayersUnderPoint: !!(pagView && typeof pagView.getLayersUnderPoint === 'function'),
+                scaleMode: pagView && typeof pagView.scaleMode === 'function' ? pagView.scaleMode() : 0,
+                progress: pagView ? pagView.getProgress() : 0,
+                canvas: { w: canvas.width, h: canvas.height, cw: canvas.clientWidth, ch: canvas.clientHeight },
+                hidden: Object.keys(hiddenLayerIds),
+                solo: soloLayerId
+            };
+        };
 
         function toggleStruct(forceOpen) {
             structVisible = typeof forceOpen === 'boolean' ? forceOpen : !structVisible;
             if (structVisible) closeTopPopups('struct');
             if (btnStruct) btnStruct.classList.toggle('pinned', structVisible);
             if (structPanel) structPanel.classList.toggle('show', structVisible);
+            if (!structVisible && expandedEditId) { expandedEditId = null; }
+            if (pagInspector) pagInspector.setOpen(structVisible);
         }
         var structResize = { active:false };
         MotionUI.bindStructure({toggle:toggleStruct, resize:structResize,
@@ -1087,7 +1221,21 @@
             });
         });
 
-        function collectLayers(comp, depth, out) {
+        function boundsToSize(b) {
+            if (!b) return { w: 0, h: 0 };
+            if (Array.isArray(b) || ArrayBuffer.isView(b)) {
+                if (b.length >= 4) return { w: Math.max(0, Math.round(b[2] - b[0])), h: Math.max(0, Math.round(b[3] - b[1])) };
+                if (b.length >= 2) return { w: Math.round(b[0]), h: Math.round(b[1]) };
+                return { w: 0, h: 0 };
+            }
+            var l = typeof b.left === 'number' ? b.left : 0;
+            var t = typeof b.top === 'number' ? b.top : 0;
+            var r = typeof b.right === 'number' ? b.right : (typeof b.width === 'number' ? l + b.width : 0);
+            var bt = typeof b.bottom === 'number' ? b.bottom : (typeof b.height === 'number' ? t + b.height : 0);
+            return { w: Math.max(0, Math.round(r - l)), h: Math.max(0, Math.round(bt - t)) };
+        }
+
+        function collectLayers(comp, depth, out, parentId) {
             var n = safeVal(comp, 'numChildren') || 0;
             for (var i = 0; i < n; i++) {
                 var layer = comp.getLayerAt(i);
@@ -1098,11 +1246,21 @@
                 var st = safeVal(layer, 'startTime') || 0;
                 var editableIdx = safeVal(layer, 'editableIndex');
                 var b = safeVal(layer, 'getBounds');
-                var bw = b ? Math.round((b.right || 0) - (b.left || 0)) : 0;
-                var bh = b ? Math.round((b.bottom || 0) - (b.top || 0)) : 0;
+                var sz = boundsToSize(b);
+                var bw = sz.w, bh = sz.h;
+                var id = String(out.length);
+                var isImage = rawType === 5;
+                var resourceId = null;
+                if (isImage) resourceId = (editableIdx != null && editableIdx >= 0) ? ('img:' + editableIdx) : ('layerimg:' + id);
+                var placeholderKind = null;
+                if (rawType === 3) placeholderKind = 'text';
+                else if (!isImage) placeholderKind = 'shape';
+                var caps = { locate: true, isolate: true, hide: true };
+                if (resourceId) caps.export = false;
                 out.push({
-                    id: out.length,
+                    id: id,
                     layer: layer,
+                    parentId: parentId == null ? null : String(parentId),
                     depth: depth,
                     name: name,
                     rawType: rawType,
@@ -1112,15 +1270,305 @@
                     editableIdx: editableIdx,
                     w: bw,
                     h: bh,
-                    area: bw * bh
+                    area: bw * bh,
+                    resourceId: resourceId,
+                    resourceName: name,
+                    placeholder: placeholderKind ? null : (resourceId ? null : 'shape'),
+                    placeholderKind: placeholderKind,
+                    capabilities: caps,
+                    sourceLabel: T('MI_CurrentFrameLayer'),
+                    sourceNote: T('MI_CurrentFrameLayerNote'),
+                    attrs: (function() {
+                        var a = [];
+                        a.push({ label: T('INSP_StartTime'), value: (st / 1000000).toFixed(2) + 's' });
+                        a.push({ label: T('INSP_Duration'), value: (dur / 1000000).toFixed(2) + 's' });
+                        if (editableIdx != null && editableIdx >= 0) a.push({ label: T('INSP_EditableIndex'), value: '#' + editableIdx });
+                        return a;
+                    })()
                 });
-                if (typeof layer.numChildren === 'function') collectLayers(layer, depth + 1, out);
+                if (typeof layer.numChildren === 'function') collectLayers(layer, depth + 1, out, id);
             }
         }
 
         function getLayerTypeClass(rawType) {
             var map = { 1: 't-nul', 2: 't-sld', 3: 't-txt', 4: 't-shp', 5: 't-img', 6: 't-pre' };
             return map[rawType] || '';
+        }
+
+        function ensurePagBaseline() {
+            if (pagLayerBaseline) return;
+            pagLayerBaseline = { visible: {}, alpha: {} };
+            layerNodeMap.forEach(function(e) {
+                var v = safeVal(e.layer, 'visible');
+                var a = safeVal(e.layer, 'alpha');
+                pagLayerBaseline.visible[e.id] = v == null ? true : !!v;
+                pagLayerBaseline.alpha[e.id] = a == null ? 1 : a;
+            });
+        }
+        function pagLayerSetVisibleRaw(layer, want) {
+            if (!layer) return;
+            try { if (typeof layer.setVisible === 'function') layer.setVisible(!!want); } catch (e) {}
+        }
+        function pagLayerSetAlphaRaw(layer, alpha) {
+            if (!layer) return;
+            try { if (typeof layer.setAlpha === 'function') layer.setAlpha(alpha); } catch (e) {}
+        }
+        function pagLayerById(id) {
+            for (var i = 0; i < layerNodeMap.length; i++) if (layerNodeMap[i].id === String(id)) return layerNodeMap[i];
+            return null;
+        }
+        function buildPagKeepSet(targetId) {
+            var keep = {};
+            var byId = {};
+            layerNodeMap.forEach(function(e) { byId[e.id] = e; });
+            var cur = String(targetId);
+            while (cur != null && byId[cur]) {
+                keep[cur] = true;
+                cur = byId[cur].parentId;
+            }
+            layerNodeMap.forEach(function(e) {
+                var p = e.parentId;
+                while (p != null && byId[p]) {
+                    if (p === String(targetId)) { keep[e.id] = true; break; }
+                    p = byId[p].parentId;
+                }
+            });
+            return keep;
+        }
+        function pagSoloKeepSet() {
+            return soloLayerId ? buildPagKeepSet(soloLayerId) : null;
+        }
+        function pagFlush() {
+            if (pagView && typeof pagView.flush === 'function') {
+                try { pagView.flush(); } catch (e) {}
+            }
+        }
+        function updatePagRowClasses() {
+            ensurePagBaseline();
+            var keep = pagSoloKeepSet();
+            if (structBody) {
+                var rows = structBody.querySelectorAll('.p-row[data-row-id]');
+                for (var i = 0; i < rows.length; i++) {
+                    var entry = pagItemById(rows[i].getAttribute('data-row-id'));
+                    if (!entry) continue;
+                    var want = pagLayerBaseline.visible[entry.id];
+                    if (keep) want = !!keep[entry.id];
+                    else if (hiddenLayerIds[entry.id]) want = false;
+                    rows[i].classList.toggle('mi-layer-hidden', !want);
+                }
+            }
+            if (pagInspector) pagInspector.refresh();
+        }
+        function applyPagVisibility() {
+            if (!pagFile) return;
+            ensurePagBaseline();
+            var keep = pagSoloKeepSet();
+            layerNodeMap.forEach(function(e) {
+                var want = pagLayerBaseline.visible[e.id];
+                if (keep) want = !!keep[e.id];
+                else if (hiddenLayerIds[e.id]) want = false;
+                pagLayerSetVisibleRaw(e.layer, want);
+                if (want) pagLayerSetAlphaRaw(e.layer, pagLayerBaseline.alpha[e.id]);
+                else pagLayerSetAlphaRaw(e.layer, 0);
+            });
+            pagFlush();
+            updatePagRowClasses();
+            if (pagOverlay) pagOverlay.refresh();
+        }
+        function restorePagBaseline() {
+            if (!pagLayerBaseline || !layerNodeMap.length) return;
+            layerNodeMap.forEach(function(e) {
+                pagLayerSetVisibleRaw(e.layer, pagLayerBaseline.visible[e.id]);
+                pagLayerSetAlphaRaw(e.layer, pagLayerBaseline.alpha[e.id]);
+            });
+        }
+        function resetPagVisibility(clearState) {
+            restorePagBaseline();
+            if (clearState) { hiddenLayerIds = {}; soloLayerId = ''; pagLayerBaseline = null; }
+            pagFlush();
+            if (pagOverlay) pagOverlay.setItem(null);
+        }
+        function pagInspectorState(item) {
+            if (!item) return {};
+            return {
+                hidden: !!hiddenLayerIds[item.id] && soloLayerId !== item.id,
+                soloed: soloLayerId === item.id
+            };
+        }
+        function pagLayerLocate(item) {
+            var entry = item;
+            if (!entry || !entry.layer || !pagView || duration <= 0) return;
+            soloLayerId = '';
+            delete hiddenLayerIds[entry.id];
+            applyPagVisibility();
+            var st = entry.st || 0, d = entry.dur || 0;
+            var curUs = pagView.getProgress() * duration;
+            var targetUs = curUs;
+            if (d > 0 && (curUs < st || curUs > st + d)) targetUs = Math.min(duration - 1, st + Math.min(1000, d * 0.05));
+            else if (d <= 0) targetUs = Math.min(duration - 1, st);
+            var p = Math.max(0, Math.min(1, duration > 0 ? targetUs / duration : 0));
+            try { pagView.setProgress(p); } catch (e) {}
+            pagFlush();
+            updateProgress(p);
+            if (pagOverlay) pagOverlay.refresh();
+        }
+        function pagLocateItem(item) { pagLayerLocate(item); }
+        function pagIsolateItem(item) {
+            if (!item) return;
+            soloLayerId = String(soloLayerId) === String(item.id) ? '' : String(item.id);
+            applyPagVisibility();
+        }
+        function pagHideItem(item, list) {
+            if (!item) return;
+            soloLayerId = '';
+            var targets = (list && list.length > 1 ? list : [item]).filter(function(it) { return it && it.layer; });
+            if (!targets.length) return;
+            var allHidden = targets.every(function(it) { return !!hiddenLayerIds[it.id]; });
+            targets.forEach(function(it) {
+                if (allHidden) delete hiddenLayerIds[it.id];
+                else hiddenLayerIds[it.id] = true;
+            });
+            applyPagVisibility();
+        }
+        function normalizePagMatrix(m) {
+            if (!m) return { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
+            if (Array.isArray(m) || ArrayBuffer.isView(m)) {
+                if (m.length >= 16) return { a: m[0], b: m[1], c: m[4], d: m[5], tx: m[12], ty: m[13] };
+                if (m.length >= 9) return { a: m[0], b: m[1], c: m[3], d: m[4], tx: m[6], ty: m[7] };
+                if (m.length >= 6) return { a: m[0], b: m[1], c: m[2], d: m[3], tx: m[4], ty: m[5] };
+            }
+            if (m && typeof m.a === 'function' && typeof m.b === 'function' &&
+                typeof m.c === 'function' && typeof m.d === 'function') {
+                return {
+                    a: Number(m.a()), b: Number(m.b()),
+                    c: Number(m.c()), d: Number(m.d()),
+                    tx: typeof m.tx === 'function' ? Number(m.tx()) : 0,
+                    ty: typeof m.ty === 'function' ? Number(m.ty()) : 0
+                };
+            }
+            return {
+                a: typeof m.a === 'number' ? m.a : 1,
+                b: typeof m.b === 'number' ? m.b : 0,
+                c: typeof m.c === 'number' ? m.c : 0,
+                d: typeof m.d === 'number' ? m.d : 1,
+                tx: typeof m.tx === 'number' ? m.tx : 0,
+                ty: typeof m.ty === 'number' ? m.ty : 0
+            };
+        }
+        function pagBoundsRect(b) {
+            if (!b) return null;
+            if (Array.isArray(b) || ArrayBuffer.isView(b)) {
+                if (b.length < 4) return null;
+                return { l: b[0], t: b[1], r: b[2], b: b[3] };
+            }
+            var l = typeof b.left === 'number' ? b.left : 0;
+            var t = typeof b.top === 'number' ? b.top : 0;
+            var r = typeof b.right === 'number' ? b.right : (typeof b.width === 'number' ? l + b.width : 0);
+            var bt = typeof b.bottom === 'number' ? b.bottom : (typeof b.height === 'number' ? t + b.height : 0);
+            return { l: l, t: t, r: r, b: bt };
+        }
+        function pagCompositionToClient(x, y) {
+            var rect = canvas.getBoundingClientRect();
+            var mode = (pagView && typeof pagView.scaleMode === 'function') ? pagView.scaleMode() : 0;
+            var cw = canvas.width || pagWidth, ch = canvas.height || pagHeight;
+            var sx = 1, sy = 1, ox = 0, oy = 0;
+            if (mode !== 0 && pagWidth > 0 && pagHeight > 0) {
+                if (mode === 1) { sx = cw / pagWidth; sy = ch / pagHeight; }
+                else if (mode === 3) {
+                    var z = Math.max(cw / pagWidth, ch / pagHeight);
+                    sx = sy = z; ox = (cw - pagWidth * z) / 2; oy = (ch - pagHeight * z) / 2;
+                } else {
+                    var f = Math.min(cw / pagWidth, ch / pagHeight);
+                    sx = sy = f; ox = (cw - pagWidth * f) / 2; oy = (ch - pagHeight * f) / 2;
+                }
+            }
+            var px = ox + x * sx, py = oy + y * sy;
+            return [rect.left + px / cw * rect.width, rect.top + py / ch * rect.height];
+        }
+        function pagLayerBounds(item, ignoreVisibility) {
+            if (!item || !item.layer || !pagView) return null;
+            ensurePagBaseline();
+            if (!ignoreVisibility) {
+                var want = pagLayerBaseline.visible[item.id];
+                if (soloLayerId) {
+                    var keep = pagSoloKeepSet();
+                    want = !!keep[item.id];
+                } else if (hiddenLayerIds[item.id]) want = false;
+                if (!want) return null;
+            }
+            var br = pagBoundsRect(safeVal(item.layer, 'getBounds'));
+            if (!br || br.r <= br.l || br.b <= br.t) return null;
+            var m = normalizePagMatrix(safeVal(item.layer, 'getTotalMatrix'));
+            var corners = [[br.l, br.t], [br.r, br.t], [br.r, br.b], [br.l, br.b]];
+            var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            for (var i = 0; i < corners.length; i++) {
+                var x = corners[i][0], y = corners[i][1];
+                var tx = m.a * x + m.c * y + m.tx;
+                var ty = m.b * x + m.d * y + m.ty;
+                var pt = pagCompositionToClient(tx, ty);
+                minX = Math.min(minX, pt[0]); minY = Math.min(minY, pt[1]);
+                maxX = Math.max(maxX, pt[0]); maxY = Math.max(maxY, pt[1]);
+            }
+            if (!isFinite(minX) || !isFinite(minY) || maxX <= minX || maxY <= minY) return null;
+            return { left: minX, top: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY), label: item.name || '' };
+        }
+        function capturePagLayer(target) {
+            if (!target || !target.layer || !pagView || !pagFile) return null;
+            ensurePagBaseline();
+            var saved = layerNodeMap.map(function(e) {
+                return { e: e, vis: safeVal(e.layer, 'visible'), alpha: safeVal(e.layer, 'alpha') };
+            });
+            var keep = buildPagKeepSet(target.id);
+            layerNodeMap.forEach(function(e) {
+                pagLayerSetVisibleRaw(e.layer, !!keep[e.id]);
+                pagLayerSetAlphaRaw(e.layer, keep[e.id] ? pagLayerBaseline.alpha[e.id] : 0);
+            });
+            pagFlush();
+            var tmp = document.createElement('canvas');
+            try {
+                var b = pagLayerBounds(target, true);
+                var cr = canvas.getBoundingClientRect();
+                if (b && cr.width > 0 && cr.height > 0) {
+                    var cs = canvas.width / cr.width, csY = canvas.height / cr.height;
+                    var sx0 = Math.max(0, Math.floor((b.left - cr.left) * cs));
+                    var sy0 = Math.max(0, Math.floor((b.top - cr.top) * csY));
+                    var sw = Math.min(canvas.width - sx0, Math.ceil(b.width * cs));
+                    var sh = Math.min(canvas.height - sy0, Math.ceil(b.height * csY));
+                    if (sw >= 2 && sh >= 2) {
+                        tmp.width = sw; tmp.height = sh;
+                        tmp.getContext('2d').drawImage(canvas, sx0, sy0, sw, sh, 0, 0, sw, sh);
+                    }
+                }
+                if (!tmp.width || !tmp.height) {
+                    tmp.width = canvas.width; tmp.height = canvas.height;
+                    tmp.getContext('2d').drawImage(canvas, 0, 0);
+                }
+                var dataUrl = tmp.toDataURL('image/png');
+                saved.forEach(function(s) {
+                    if (s.vis !== null && s.vis !== undefined) pagLayerSetVisibleRaw(s.e.layer, s.vis);
+                    else pagLayerSetVisibleRaw(s.e.layer, pagLayerBaseline.visible[s.e.id]);
+                    if (s.alpha !== null && s.alpha !== undefined) pagLayerSetAlphaRaw(s.e.layer, s.alpha);
+                    else pagLayerSetAlphaRaw(s.e.layer, pagLayerBaseline.alpha[s.e.id]);
+                });
+                pagFlush();
+                return { dataUrl: dataUrl };
+            } catch (e) {
+                saved.forEach(function(s) { pagLayerSetVisibleRaw(s.e.layer, s.vis == null ? true : s.vis); });
+                pagFlush();
+                return null;
+            }
+        }
+        function resolvePagResource(resourceId) {
+            if (!resourceId || !pagView || !pagFile) return null;
+            var target = null;
+            if (resourceId.indexOf('img:') === 0) {
+                var idx = parseInt(resourceId.slice(4), 10);
+                target = layerNodeMap.find(function(e) { return e.rawType === 5 && e.editableIdx === idx; }) || null;
+            } else if (resourceId.indexOf('layerimg:') === 0) {
+                target = pagItemById(resourceId.slice(9));
+            }
+            if (!target) return null;
+            return capturePagLayer(target);
         }
 
         function showLayerFooter(item) {
@@ -1151,12 +1599,14 @@
             if (!item || !pagView || duration <= 0) return;
             selectedLayer = null;
             selectedMarker = item;
+            if (pagInspector) pagInspector.clearSelection();
+            if (pagOverlay) pagOverlay.setItem(null);
             var p = Math.max(0, Math.min(1, item.startUs / duration));
             pagView.setProgress(p);
             if (typeof pagView.flush === 'function') pagView.flush();
             updateProgress(p);
-            showMarkerFooter(item);
             if (structVisible) refreshStructureTree();
+            showMarkerFooter(item);
         }
 
         function refreshMarkerCategory() {
@@ -1261,25 +1711,8 @@
             }
             structBody.innerHTML = html;
 
-            structBody.querySelectorAll('.p-row').forEach(function(el) {
-                var rid = parseInt(el.dataset.rowId, 10);
-                var item = layerNodeMap[rid];
-                el.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    selectedLayer = item ? item.layer : null;
-                    selectedMarker = null;
-                    showLayerFooter(item);
-                    refreshStructureTree();
-                });
-                el.addEventListener('dblclick', function(e) {
-                    e.stopPropagation();
-                    if (!item || item.editableIdx == null || item.editableIdx < 0) return;
-                    selectedLayer = item.layer;
-                    expandedEditId = expandedEditId === rid ? null : rid;
-                    showLayerFooter(item);
-                    refreshStructureTree();
-                });
-            });
+            if (pagInspector) pagInspector.setItems(rows);
+            updatePagRowClasses();
 
             var curEditItem = expandedEditId != null ? layerNodeMap[expandedEditId] : null;
             var btnApplyText = document.getElementById('btnApplyText');
@@ -1310,6 +1743,7 @@
                             var pagImg = await pag.PAGImage.fromSource(img);
                             pagFile.replaceImage(curEditItem.editableIdx, pagImg);
                             if (typeof pagView.flush === 'function') pagView.flush();
+                            if (pagInspector) pagInspector.invalidateResource('img:' + curEditItem.editableIdx);
                             showToast(T('TOAST_ImageUpdated'));
                         } catch (err) { log('replaceImage failed: ' + err.message); }
                     };
@@ -1331,9 +1765,11 @@
                     selectedLayer = topLayer;
                     selectedMarker = null;
                     var matched = layerNodeMap.find(function(x) { return x.layer === topLayer; });
-                    if (matched) showLayerFooter(matched);
-                    if (structVisible) refreshStructureTree();
-                    else showToast((safeVal(topLayer, 'layerName') || T('INSP_Unnamed')) + ' (' + getLayerTypeName(topLayer) + ')');
+                    if (matched) {
+                        if (pagInspector) pagInspector.select(matched.id, 'canvas');
+                        else showLayerFooter(matched);
+                    }
+                    if (!structVisible) showToast((safeVal(topLayer, 'layerName') || T('INSP_Unnamed')) + ' (' + getLayerTypeName(topLayer) + ')');
                 }
             } catch (err) {}
         }
